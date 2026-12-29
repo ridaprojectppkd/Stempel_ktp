@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stempel Foto KTP</title>
+    <!-- Tailwind CSS CDN untuk desain modern dan responsif -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Pola checkerboard halus untuk area pratinjau kosong */
+        .checkerboard {
+            background-color: #f9fafb;
+            background-image: 
+                linear-gradient(45deg, #e5e7eb 25%, transparent 25%), 
+                linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #e5e7eb 75%), 
+                linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+
+        /* Kustomisasi slider range agar nyaman di layar sentuh */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #e5e7eb;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #2563eb;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Animasi halus untuk toast notifikasi */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translate(-50%, 10px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-show {
+            animation: fadeInUp 0.25s ease-out forwards;
+        }
+
+        /* Pastikan canvas responsif saat ditampilkan namun tetap tajam */
+        #previewCanvas {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-5 px-3 sm:px-6 flex justify-center items-start">
+
+    <main class="w-full max-w-lg space-y-4">
+        
+        <!-- 1. Header & Info Privasi -->
+        <header class="bg-white rounded-2xl p-5 shadow-sm border border-gray-200/80">
+            <div class="flex items-center gap-3 mb-2">
+                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-gray-900 leading-tight">Stempel Foto KTP</h1>
+                    <p class="text-xs font-medium text-emerald-700 flex items-center gap-1 mt-0.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+                        100% Lokal &amp; Aman
+                    </p>
+                </div>
+            </div>
+            <p class="text-xs sm:text-sm text-gray-600 leading-relaxed bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-3 mt-3">
+                Semua proses dilakukan langsung di perangkat Anda. Foto tidak dikirim ke server mana pun dan halaman ini tetap berfungsi tanpa koneksi internet.
+            </p>
+        </header>
+
+        <!-- 2. Form Pilih Foto -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-gray-200/80">
+            <label for="imageInput" class="block text-sm font-semibold text-gray-800 mb-2">
+                Pilih foto dari galeri / kamera
+            </label>
+            <input 
+                type="file" 
+                id="imageInput" 
+                accept="image/*" 
+                class="block w-full text-sm text-gray-600 border border-gray-300 rounded-xl p-2 bg-gray-50 cursor-pointer
+                       file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0
+                       file:text-sm file:font-semibold file:bg-blue-600 file:text-white
+                       hover:file:bg-blue-700 transition focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <p id="fileInfo" class="text-xs text-gray-500 mt-2 hidden"></p>
+        </section>
+
+        <!-- 3. Form Input Teks Stempel -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-gray-200/80 space-y-4">
+            <div>
+                <label for="purposeInput" class="block text-sm font-semibold text-gray-800 mb-1.5">
+                    Untuk keperluan apa
+                </label>
+                <input 
+                    type="text" 
+                    id="purposeInput" 
+                    placeholder="Contoh: Sewa Kos / Pengajuan pinjaman Bank X"
+                    class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                />
+            </div>
+
+            <div>
+                <label for="recipientInput" class="block text-sm font-semibold text-gray-800 mb-1.5">
+                    Dikirim ke siapa
+                </label>
+                <input 
+                    type="text" 
+                    id="recipientInput" 
+                    placeholder="Contoh: Kos Melati / PT ABC Finance"
+                    class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                />
+            </div>
+
+            <div>
+                <label for="dateInput" class="block text-sm font-semibold text-gray-800 mb-1.5">
+                    Tanggal (otomatis)
+                </label>
+                <input 
+                    type="text" 
+                    id="dateInput" 
+                    class="w-full px-3.5 py-2.5 text-sm border border-gray-300 rounded-xl bg-gray-50 text-gray-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition"
+                />
+            </div>
+
+            <!-- Accordion Pengaturan Watermark Tambahan -->
+            <div class="pt-2 border-t border-gray-100">
+                <button 
+                    type="button" 
+                    id="toggleSettingsBtn"
+                    class="w-full flex items-center justify-between py-2 text-sm font-semibold text-gray-700 hover:text-blue-600 transition"
+                    aria-expanded="false"
+                >
+                    <span class="flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        Pengaturan Watermark Tambahan
+                    </span>
+                    <svg id="settingsChevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-gray-500 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+
+                <div id="settingsPanel" class="hidden space-y-4 pt-3 pb-1">
+                    <!-- Warna Teks -->
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 uppercase tracking-wide mb-2">
+                            Warna Teks
+                        </label>
+                        <div class="flex items-center flex-wrap gap-2.5">
+                            <button type="button" data-color="#b91c1c" title="Merah Tegas" class="color-preset w-8 h-8 rounded-full border-2 border-blue-600 ring-2 ring-blue-100 transition" style="background-color: #b91c1c;"></button>
+                            <button type="button" data-color="#111827" title="Hitam" class="color-preset w-8 h-8 rounded-full border-2 border-gray-300 transition" style="background-color: #111827;"></button>
+                            <button type="button" data-color="#ffffff" title="Putih" class="color-preset w-8 h-8 rounded-full border-2 border-gray-300 transition" style="background-color: #ffffff;"></button>
+                            <button type="button" data-color="#1d4ed8" title="Biru" class="color-preset w-8 h-8 rounded-full border-2 border-gray-300 transition" style="background-color: #1d4ed8;"></button>
+                            <div class="flex items-center gap-2 ml-1">
+                                <input type="color" id="colorPicker" value="#b91c1c" class="w-8 h-8 rounded-lg border border-gray-300 cursor-pointer p-0.5 bg-white">
+                                <span id="colorHexLabel" class="text-xs font-mono text-gray-600 uppercase">#B91C1C</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transparansi / Opacity -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="opacitySlider" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                                Transparansi (Opacity)
+                            </label>
+                            <span id="opacityValue" class="text-xs font-semibold text-blue-600">0.45</span>
+                        </div>
+                        <input type="range" id="opacitySlider" min="0.1" max="1" step="0.05" value="0.45" class="w-full">
+                    </div>
+
+                    <!-- Ukuran Teks -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="sizeSlider" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                                Ukuran Teks
+                            </label>
+                            <span id="sizeValue" class="text-xs font-semibold text-blue-600">100%</span>
+                        </div>
+                        <input type="range" id="sizeSlider" min="50" max="200" step="5" value="100" class="w-full">
+                    </div>
+
+                    <!-- Sudut Kemiringan -->
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <label for="angleSlider" class="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+                                Sudut Kemiringan
+                            </label>
+                            <span id="angleValue" class="text-xs font-semibold text-blue-600">-28°</span>
+                        </div>
+                        <input type="range" id="angleSlider" min="-60" max="60" step="1" value="-28" class="w-full">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Area Pratinjau (Preview) -->
+        <section class="bg-white rounded-2xl p-4 shadow-sm border border-gray-200/80">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-gray-600 uppercase tracking-wide">Pratinjau Hasil</span>
+                <span id="resolutionBadge" class="text-[11px] font-mono text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md hidden"></span>
+            </div>
+
+            <div id="previewContainer" class="checkerboard rounded-xl border border-dashed border-gray-300 overflow-hidden min-h-[190px] flex items-center justify-center p-2 relative">
+                <p id="emptyPreviewText" class="text-sm font-medium text-gray-500 select-none">
+                    Belum ada foto dipilih
+                </p>
+                <canvas id="previewCanvas" class="hidden rounded-lg shadow-sm"></canvas>
+            </div>
+        </section>
+
+        <!-- 5. Tombol Aksi -->
+        <section class="space-y-2.5 pb-6">
+            <button 
+                type="button" 
+                id="downloadBtn" 
+                disabled
+                class="w-full py-3.5 px-5 rounded-xl font-semibold text-white text-sm sm:text-base shadow-sm transition
+                       bg-blue-600 hover:bg-blue-700 active:scale-[0.99]
+                       disabled:bg-blue-300 disabled:cursor-not-allowed disabled:shadow-none flex items-center justify-center gap-2"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Simpan Hasil
+            </button>
+
+            <button 
+                type="button" 
+                id="resetBtn"
+                class="w-full py-2.5 px-5 rounded-xl font-medium text-gray-700 text-sm bg-white border border-gray-300
+                       hover:bg-gray-50 active:scale-[0.99] transition hidden"
+            >
+                Reset / Ganti Foto
+            </button>
+        </section>
+
+    </main>
+
+    <!-- Notifikasi Toast (pengganti alert) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg hidden z-50 whitespace-nowrap"></div>
+
+    <script>
+        /**
+         * Aplikasi Stempel Foto KTP
+         * Berjalan 100% client-side menggunakan HTML5 Canvas.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // Referensi elemen DOM
+            const imageInput = document.getElementById('imageInput');
+            const fileInfo = document.getElementById('fileInfo');
+            const purposeInput = document.getElementById('purposeInput');
+            const recipientInput = document.getElementById('recipientInput');
+            const dateInput = document.getElementById('dateInput');
+
+            const toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
+            const settingsPanel = document.getElementById('settingsPanel');
+            const settingsChevron = document.getElementById('settingsChevron');
+
+            const colorPresets = document.querySelectorAll('.color-preset');
+            const colorPicker = document.getElementById('colorPicker');
+            const colorHexLabel = document.getElementById('colorHexLabel');
+            const opacitySlider = document.getElementById('opacitySlider');
+            const opacityValue = document.getElementById('opacityValue');
+            const sizeSlider = document.getElementById('sizeSlider');
+            const sizeValue = document.getElementById('sizeValue');
+            const angleSlider = document.getElementById('angleSlider');
+            const angleValue = document.getElementById('angleValue');
+
+            const previewContainer = document.getElementById('previewContainer');
+            const emptyPreviewText = document.getElementById('emptyPreviewText');
+            const previewCanvas = document.getElementById('previewCanvas');
+            const ctx = previewCanvas.getContext('2d');
+            const resolutionBadge = document.getElementById('resolutionBadge');
+
+            const downloadBtn = document.getElementById('downloadBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const toast = document.getElementById('toast');
+
+            // State aplikasi
+            let loadedImage = null;
+            let currentTextColor = '#b91c1c';
+            let toastTimer = null;
+
+            /**
+             * Menampilkan pesan toast singkat di bagian bawah layar (tanpa alert()).
+             */
+            function showToast(message) {
+                toast.textContent = message;
+                toast.classList.remove('hidden', 'toast-show');
+                void toast.offsetWidth; // memicu reflow agar animasi terulang
+                toast.classList.add('toast-show');
+
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('hidden');
+                }, 2800);
+            }
+
+            /**
+             * Mengisi tanggal hari ini secara otomatis dalam format bahasa Indonesia.
+             */
+            function setDefaultDate() {
+                const now = new Date();
+                const formatted = now.toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                });
+                dateInput.value = formatted;
+            }
+
+            /**
+             * Memperbarui indikator visual warna preset yang aktif.
+             */
+            function updateColorPresetUI(selectedHex) {
+                const normalized = selectedHex.toLowerCase();
+                colorPresets.forEach(btn => {
+                    const btnColor = btn.getAttribute('data-color').toLowerCase();
+                    if (btnColor === normalized) {
+                        btn.classList.remove('border-gray-300');
+                        btn.classList.add('border-blue-600', 'ring-2', 'ring-blue-100');
+                    } else {
+                        btn.classList.remove('border-blue-600', 'ring-2', 'ring-blue-100');
+                        btn.classList.add('border-gray-300');
+                    }
+                });
+                colorPicker.value = normalized;
+                colorHexLabel.textContent = normalized.toUpperCase();
+            }
+
+            /**
+             * Menyusun teks watermark berpola: [KEPERLUAN] • [PENERIMA] • [TANGGAL]
+             */
+            function buildWatermarkText() {
+                const purpose = purposeInput.value.trim().toUpperCase();
+                const recipient = recipientInput.value.trim().toUpperCase();
+                const dateText = dateInput.value.trim();
+
+                const parts = [];
+                if (purpose) parts.push(purpose);
+                if (recipient) parts.push(recipient);
+                if (dateText) parts.push(dateText);
+
+                if (parts.length === 0) {
+                    return 'HANYA UNTUK VERIFIKASI';
+                }
+                return parts.join(' • ');
+            }
+
+            /**
+             * Merender foto asli + pola watermark diagonal selang-seling pada Canvas.
+             * Resolusi Canvas selalu mengikuti resolusi asli foto agar hasil unduhan tajam.
+             */
+            function renderWatermark() {
+                if (!loadedImage) return;
+
+                try {
+                    const w = loadedImage.naturalWidth || loadedImage.width;
+                    const h = loadedImage.naturalHeight || loadedImage.height;
+
+                    previewCanvas.width = w;
+                    previewCanvas.height = h;
+
+                    // Bersihkan dan gambar foto asli
+                    ctx.clearRect(0, 0, w, h);
+                    ctx.drawImage(loadedImage, 0, 0, w, h);
+
+                    // Pengaturan teks watermark
+                    const text = buildWatermarkText();
+                    const opacity = parseFloat(opacitySlider.value);
+                    const sizeScale = parseFloat(sizeSlider.value) / 100;
+                    const angleDeg = parseFloat(angleSlider.value);
+                    const angleRad = (angleDeg * Math.PI) / 180;
+
+                    // Ukuran font adaptif terhadap resolusi foto asli
+                    const baseFontSize = Math.max(18, Math.round(Math.min(w, h) * 0.042));
+                    const fontSize = Math.round(baseFontSize * sizeScale);
+
+                    ctx.save();
+                    ctx.globalAlpha = opacity;
+                    ctx.fillStyle = currentTextColor;
+                    ctx.font = `700 ${fontSize}px Inter, Arial, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+
+                    // Tambahkan bayangan tipis agar tetap terbaca pada area gelap/terang
+                    ctx.shadowColor = currentTextColor.toLowerCase() === '#ffffff' 
+                        ? 'rgba(0, 0, 0, 0.45)' 
+                        : 'rgba(255, 255, 255, 0.35)';
+                    ctx.shadowBlur = Math.max(2, Math.round(fontSize * 0.12));
+
+                    // Ukur lebar teks untuk mengatur jarak antar pola berulang
+                    const metrics = ctx.measureText(text);
+                    const textWidth = metrics.width;
+                    const gapX = Math.max(fontSize * 2.2, Math.round(textWidth * 0.28));
+                    const stepX = textWidth + gapX;
+                    const stepY = Math.round(fontSize * 3.1);
+
+                    // Hitung diagonal agar seluruh area tetap tertutup meski teks diputar
+                    const diagonal = Math.sqrt(w * w + h * h);
+
+                    ctx.translate(w / 2, h / 2);
+                    ctx.rotate(angleRad);
+
+                    let rowIndex = 0;
+                    for (let y = -diagonal; y <= diagonal; y += stepY) {
+                        // Pola selang-seling (staggered) tiap baris ganjil
+                        const xOffset = (rowIndex % 2 === 0) ? 0 : stepX / 2;
+                        for (let x = -diagonal - stepX; x <= diagonal + stepX; x += stepX) {
+                            ctx.fillText(text, x + xOffset, y);
+                        }
+                        rowIndex++;
+                    }
+
+                    ctx.restore();
+                } catch (err) {
+                    console.error('Gagal merender watermark:', err);
+                    showToast('Terjadi kesalahan saat memproses gambar.');
+                }
+            }
+
+            /**
+             * Memuat gambar yang dipilih pengguna secara lokal menggunakan FileReader.
+             */
+            function handleImageUpload(event) {
+                const file = event.target.files && event.target.files[0];
+                if (!file) return;
+
+                if (!file.type.startsWith('image/')) {
+                    showToast('Mohon pilih file gambar (JPG, PNG, atau WebP).');
+                    imageInput.value = '';
+                    return;
+                }
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        loadedImage = img;
+
+                        // Tampilkan canvas & sembunyikan placeholder
+                        emptyPreviewText.classList.add('hidden');
+                        previewCanvas.classList.remove('hidden');
+                        previewContainer.classList.remove('checkerboard');
+                        previewContainer.classList.add('bg-gray-100');
+
+                        // Tampilkan info resolusi & nama file
+                        resolutionBadge.textContent = `${img.naturalWidth} × ${img.naturalHeight} px`;
+                        resolutionBadge.classList.remove('hidden');
+
+                        const sizeKB = Math.round(file.size / 1024);
+                        fileInfo.textContent = `File terpilih: ${file.name} (${sizeKB > 1024 ? (sizeKB / 1024).toFixed(1) + ' MB' : sizeKB + ' KB'})`;
+                        fileInfo.classList.remove('hidden');
+
+                        // Aktifkan tombol aksi
+                        downloadBtn.disabled = false;
+                        resetBtn.classList.remove('hidden');
+
+                        renderWatermark();
+                        showToast('Foto berhasil dimuat!');
+                    };
+                    img.onerror = () => {
+                        showToast('Gagal membaca file gambar.');
+                    };
+                    img.src = e.target.result;
+                };
+                reader.onerror = () => {
+                    showToast('Tidak dapat membuka file tersebut.');
+                };
+                reader.readAsDataURL(file);
+            }
+
+            /**
+             * Mengunduh hasil canvas sebagai file JPG berkualitas tinggi.
+             */
+            function handleDownload() {
+                if (!loadedImage) {
+                    showToast('Silakan pilih foto terlebih dahulu.');
+                    return;
+                }
+
+                try {
+                    const rawPurpose = purposeInput.value.trim().toLowerCase();
+                    const slugPurpose = rawPurpose
+                        .replace(/[^a-z0-9\s-]/g, '')
+                        .replace(/\s+/g, '-')
+                        .slice(0, 35);
+
+                    const fileName = slugPurpose
+                        ? `ktp-stempel-${slugPurpose}.jpg`
+                        : `ktp-stempel-${new Date().toISOString().slice(0, 10)}.jpg`;
+
+                    const dataUrl = previewCanvas.toDataURL('image/jpeg', 0.92);
+                    const link = document.createElement('a');
+                    link.download = fileName;
+                    link.href = dataUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    showToast(`Berhasil menyimpan ${fileName}`);
+                } catch (err) {
+                    console.error('Gagal mengunduh gambar:', err);
+                    showToast('Gagal menyimpan gambar. Coba lagi.');
+                }
+            }
+
+            /**
+             * Mengembalikan tampilan pratinjau ke kondisi awal.
+             */
+            function handleReset() {
+                loadedImage = null;
+                imageInput.value = '';
+                fileInfo.classList.add('hidden');
+                fileInfo.textContent = '';
+
+                ctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+                previewCanvas.classList.add('hidden');
+                emptyPreviewText.classList.remove('hidden');
+                previewContainer.classList.add('checkerboard');
+                previewContainer.classList.remove('bg-gray-100');
+                resolutionBadge.classList.add('hidden');
+
+                downloadBtn.disabled = true;
+                resetBtn.classList.add('hidden');
+
+                showToast('Foto telah direset.');
+            }
+
+            // Inisialisasi tanggal otomatis
+            setDefaultDate();
+
+            // Event Listener untuk input gambar & teks
+            imageInput.addEventListener('change', handleImageUpload);
+            purposeInput.addEventListener('input', renderWatermark);
+            recipientInput.addEventListener('input', renderWatermark);
+            dateInput.addEventListener('input', renderWatermark);
+
+            // Toggle accordion pengaturan tambahan
+            toggleSettingsBtn.addEventListener('click', () => {
+                const isExpanded = toggleSettingsBtn.getAttribute('aria-expanded') === 'true';
+                toggleSettingsBtn.setAttribute('aria-expanded', String(!isExpanded));
+                settingsPanel.classList.toggle('hidden');
+                settingsChevron.classList.toggle('rotate-180');
+            });
+
+            // Pilihan warna preset
+            colorPresets.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentTextColor = btn.getAttribute('data-color');
+                    updateColorPresetUI(currentTextColor);
+                    renderWatermark();
+                });
+            });
+
+            // Color picker kustom
+            colorPicker.addEventListener('input', (e) => {
+                currentTextColor = e.target.value;
+                updateColorPresetUI(currentTextColor);
+                renderWatermark();
+            });
+
+            // Slider transparansi, ukuran, dan sudut
+            opacitySlider.addEventListener('input', (e) => {
+                opacityValue.textContent = parseFloat(e.target.value).toFixed(2);
+                renderWatermark();
+            });
+
+            sizeSlider.addEventListener('input', (e) => {
+                sizeValue.textContent = `${e.target.value}%`;
+                renderWatermark();
+            });
+
+            angleSlider.addEventListener('input', (e) => {
+                angleValue.textContent = `${e.target.value}°`;
+                renderWatermark();
+            });
+
+            // Tombol aksi
+            downloadBtn.addEventListener('click', handleDownload);
+            resetBtn.addEventListener('click', handleReset);
+        });
+    </script>
+</body>
+</html>
